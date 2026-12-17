@@ -1,0 +1,17 @@
+{
+  "name": "antondyacha-meta-ads",
+  "owner": {
+    "name": "Anton Dyachenko"
+  },
+  "metadata": {
+    "description": "Personal Meta Ads reporting and campaign-launch toolkit"
+  },
+  "plugins": [
+    {
+      "name": "meta-ads",
+      "source": "./meta-ads",
+      "description": "Subagents build and report on Meta (Facebook/Instagram) ad campaigns through the Marketing API. Everything is created paused; nothing spends until you confirm the amount.",
+      "version": "0.1.0"
+    }
+  ]
+}

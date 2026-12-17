@@ -1,0 +1,11 @@
+{
+  "name": "meta-ads",
+  "displayName": "Meta Ads Toolkit",
+  "version": "0.1.0",
+  "description": "A team of Claude subagents plans, writes, checks, reports on and builds Meta (Facebook/Instagram) ad campaigns through the Meta Marketing API. Everything is created paused; nothing spends until you confirm the amount.",
+  "author": {
+    "name": "Anton Dyachenko"
+  },
+  "license": "Proprietary",
+  "keywords": ["meta ads", "facebook ads", "instagram ads", "marketing api", "subagents", "campaign builder", "reporting"]
+}
