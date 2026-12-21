@@ -117,7 +117,7 @@ def build(g: Graph, account_id: str, plan: Dict[str, Any], out: Out) -> Dict[str
         "OUTCOME_AWARENESS": "REACH",
     }.get(plan["objective"], "LINK_CLICKS")
 
-    adset = g.post(f"{account_id}/adsets", {
+    adset_fields: Dict[str, Any] = {
         "name": plan.get("adset_name") or f"{plan['campaign_name']} - adset",
         "campaign_id": campaign_id,
         "daily_budget": to_minor(float(plan["daily_budget"])),
@@ -126,7 +126,16 @@ def build(g: Graph, account_id: str, plan: Dict[str, Any], out: Out) -> Dict[str
         "bid_strategy": plan.get("bid_strategy") or "LOWEST_COST_WITHOUT_CAP",
         "targeting": json.dumps(targeting),
         "status": "PAUSED",
-    })
+    }
+    promoted_object = plan.get("promoted_object")
+    if promoted_object is None and optimization_goal == "LEAD_GENERATION" and plan.get("page_id"):
+        promoted_object = {"page_id": plan["page_id"]}
+    if promoted_object:
+        adset_fields["promoted_object"] = json.dumps(promoted_object)
+    if optimization_goal == "LEAD_GENERATION":
+        adset_fields["destination_type"] = plan.get("destination_type") or "ON_AD"
+
+    adset = g.post(f"{account_id}/adsets", adset_fields)
     adset_id = adset["id"]
     out.line(f"Ad set created (paused): {adset_id}")
 
