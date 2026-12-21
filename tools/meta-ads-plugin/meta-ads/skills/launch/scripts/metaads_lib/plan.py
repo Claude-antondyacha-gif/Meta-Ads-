@@ -85,8 +85,9 @@ def validate(plan: Dict[str, Any], max_daily: float = MAX_DAILY_BUDGET_DEFAULT) 
         err("compliance", "Housing special ad category requires the full 18-65 age range, no narrowing")
 
     ad = plan.get("ad") or {}
-    if not ad.get("message") and not ad.get("headline"):
-        err("creative", "ad.message or ad.headline is required")
+    if not ad.get("creative_id") and not ad.get("message") and not ad.get("headline"):
+        err("creative", "ad.creative_id (to reuse an existing, already-approved creative) or "
+                        "ad.message/ad.headline (to build a new link-style creative) is required")
 
     return checks
 
@@ -99,6 +100,7 @@ def build(g: Graph, account_id: str, plan: Dict[str, Any], out: Out) -> Dict[str
         "objective": plan["objective"],
         "status": "PAUSED",
         "special_ad_categories": json.dumps(special),
+        "is_adset_budget_sharing_enabled": "false",  # we set budget at the ad-set level (ABO), not CBO
     })
     campaign_id = campaign["id"]
     out.line(f"Campaign created (paused): {campaign_id}")
@@ -121,6 +123,7 @@ def build(g: Graph, account_id: str, plan: Dict[str, Any], out: Out) -> Dict[str
         "daily_budget": to_minor(float(plan["daily_budget"])),
         "billing_event": "IMPRESSIONS",
         "optimization_goal": optimization_goal,
+        "bid_strategy": plan.get("bid_strategy") or "LOWEST_COST_WITHOUT_CAP",
         "targeting": json.dumps(targeting),
         "status": "PAUSED",
     })
@@ -128,22 +131,30 @@ def build(g: Graph, account_id: str, plan: Dict[str, Any], out: Out) -> Dict[str
     out.line(f"Ad set created (paused): {adset_id}")
 
     ad_block = plan.get("ad") or {}
-    link_data: Dict[str, Any] = {
-        "message": ad_block.get("message", ""),
-    }
-    if plan.get("landing_page"):
-        link_data["link"] = plan["landing_page"]
-    if ad_block.get("headline"):
-        link_data["name"] = ad_block["headline"]
-    if ad_block.get("call_to_action"):
-        link_data["call_to_action"] = {"type": ad_block["call_to_action"]}
 
-    creative = g.post(f"{account_id}/adcreatives", {
-        "name": f"{plan['campaign_name']} - creative",
-        "object_story_spec": json.dumps({"page_id": plan["page_id"], "link_data": link_data}),
-    })
-    creative_id = creative["id"]
-    out.line(f"Creative created: {creative_id}")
+    if ad_block.get("creative_id"):
+        # Reuse an existing, already-approved creative (e.g. a proven video + lead form) instead of
+        # inventing a new one from scratch — the small link-style builder below can't represent native
+        # video/lead-form creatives, and duplicating a winning creative is usually the right call anyway.
+        creative_id = ad_block["creative_id"]
+        out.line(f"Reusing existing creative: {creative_id}")
+    else:
+        link_data: Dict[str, Any] = {
+            "message": ad_block.get("message", ""),
+        }
+        if plan.get("landing_page"):
+            link_data["link"] = plan["landing_page"]
+        if ad_block.get("headline"):
+            link_data["name"] = ad_block["headline"]
+        if ad_block.get("call_to_action"):
+            link_data["call_to_action"] = {"type": ad_block["call_to_action"]}
+
+        creative = g.post(f"{account_id}/adcreatives", {
+            "name": f"{plan['campaign_name']} - creative",
+            "object_story_spec": json.dumps({"page_id": plan["page_id"], "link_data": link_data}),
+        })
+        creative_id = creative["id"]
+        out.line(f"Creative created: {creative_id}")
 
     ad = g.post(f"{account_id}/ads", {
         "name": plan.get("ad_name") or f"{plan['campaign_name']} - ad",
